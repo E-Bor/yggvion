@@ -81,6 +81,45 @@ void main() {
     },
   );
 
+  testInteraction('fences are compact and only show an explicit language', (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          theme: appTheme(),
+          home: const Scaffold(
+            body: Center(
+              child: MarkdownPreview(
+                text: '```\nplain\n```\n\n```dart\n  indented\n\n```',
+                selectable: false,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    final blocks = find.byType(MarkdownCodeBlock);
+    expect(blocks, findsNWidgets(2));
+    expect(find.text('Код'), findsNothing);
+    final plain = find.descendant(
+      of: blocks.first,
+      matching: find.text('plain'),
+    );
+    expect(plain, findsOneWidget);
+    expect(
+      tester.getSize(blocks.first).height - tester.getSize(plain).height,
+      lessThan(16),
+    );
+    expect(
+      find.descendant(of: blocks.last, matching: find.text('dart')),
+      findsOneWidget,
+    );
+    // Keep an intentional blank line and the indentation in the visible code.
+    expect(find.text('  indented\n'), findsOneWidget);
+  });
+
   testInteraction('phone code copy is available without hover', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
     String? copied;

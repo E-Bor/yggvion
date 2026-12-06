@@ -79,79 +79,92 @@ class _MarkdownCodeBlockState extends State<MarkdownCodeBlock> {
         defaultTargetPlatform == TargetPlatform.iOS ||
         defaultTargetPlatform == TargetPlatform.android;
     final showCopy = touch || hovered || focused || copied;
+    final actionSize = touch ? 44.0 : 32.0;
+    final language = widget.language;
+    // The Markdown parser terminates the last code line with a newline.
+    // Keep that newline when copying, without painting an extra empty row.
+    final text = widget.code.endsWith('\n')
+        ? widget.code.substring(0, widget.code.length - 1)
+        : widget.code;
     final style = TextStyle(
       fontFamily: 'monospace',
       fontSize: 13,
       height: 1.55,
       color: context.palette.text,
     );
-    // Only code scrolls. The action belongs to the viewport, even for lines
-    // thousands of characters wide, and remains reachable by touch/keyboard.
     return Container(
-      width: double.infinity,
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: context.palette.raised,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: context.palette.border),
       ),
-      child: Stack(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 10, 64, 4),
-                child: Text(
-                  widget.language?.isNotEmpty == true
-                      ? widget.language!
-                      : tr("Код"),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 11, color: context.palette.muted),
-                ),
-              ),
-              Scrollbar(
-                controller: scroll,
-                child: SingleChildScrollView(
-                  controller: scroll,
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                  child: widget.selectable
-                      ? SelectableText(widget.code, style: style)
-                      : Text(widget.code, style: style),
-                ),
-              ),
-            ],
-          ),
-          Positioned(
-            top: 0,
-            right: 0,
-            child: MouseRegion(
-              onEnter: (_) => setState(() => hovered = true),
-              onExit: (_) => setState(() => hovered = false),
-              child: SizedBox(
-                width: 60,
-                height: 44,
-                child: Focus(
-                  onFocusChange: (value) => setState(() => focused = value),
-                  child: IgnorePointer(
-                    ignoring: !showCopy,
-                    child: AnimatedOpacity(
-                      duration: const Duration(milliseconds: 120),
-                      opacity: showCopy ? 1 : 0,
-                      child: IconButton(
-                        tooltip: copied
-                            ? tr("Скопировано")
-                            : tr("Скопировать код"),
-                        onPressed: copy,
-                        icon: Icon(
-                          copied ? Icons.check_rounded : Icons.copy_rounded,
-                          size: 18,
-                          color: copied
-                              ? context.accentColor
-                              : context.palette.muted,
+          Expanded(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: actionSize),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (language != null && language.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(left: 16),
+                        child: Text(
+                          language,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: context.palette.muted,
+                          ),
                         ),
+                      ),
+                    Scrollbar(
+                      controller: scroll,
+                      child: SingleChildScrollView(
+                        controller: scroll,
+                        scrollDirection: Axis.horizontal,
+                        padding: const EdgeInsets.only(left: 16, right: 4),
+                        child: widget.selectable
+                            ? SelectableText(text, style: style)
+                            : Text(text, style: style),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          MouseRegion(
+            onEnter: (_) => setState(() => hovered = true),
+            onExit: (_) => setState(() => hovered = false),
+            child: SizedBox.square(
+              dimension: actionSize,
+              child: Focus(
+                onFocusChange: (value) => setState(() => focused = value),
+                child: IgnorePointer(
+                  ignoring: !showCopy,
+                  child: AnimatedOpacity(
+                    duration: const Duration(milliseconds: 120),
+                    opacity: showCopy ? 1 : 0,
+                    child: IconButton(
+                      padding: EdgeInsets.zero,
+                      tooltip: copied
+                          ? tr("Скопировано")
+                          : tr("Скопировать код"),
+                      onPressed: copy,
+                      icon: Icon(
+                        copied ? Icons.check_rounded : Icons.copy_rounded,
+                        size: 18,
+                        color: copied
+                            ? context.accentColor
+                            : context.palette.muted,
                       ),
                     ),
                   ),
