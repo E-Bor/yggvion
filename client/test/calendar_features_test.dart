@@ -92,6 +92,87 @@ void main() {
 
   for (final mobile in [false, true]) {
     testInteraction(
+      'calendar drag uses the initial third on phones and the body on desktop (mobile: $mobile)',
+      (tester) async {
+        final repo = await workspace(
+          tester,
+          mobile: mobile,
+          prepare: (repo) async {
+            await repo.setView(CalendarView.day);
+            await repo.createTask(
+              'Границы события',
+              start: repo.now(),
+              end: repo.now().add(const Duration(hours: 1)),
+            );
+          },
+        );
+        final original = repo.snapshot.blocks.single;
+        final card = find.byKey(ValueKey('calendar-block-${original.id}'));
+        final grid = find.byKey(const ValueKey('calendar-grid-gestures'));
+        final halfHour = tester.getSize(grid).height / 48;
+
+        Future<void> drag(
+          double fraction,
+          double dy, {
+          bool hold = false,
+        }) async {
+          final rect = tester.getRect(card);
+          final origin = Offset(
+            rect.left + rect.width * fraction,
+            rect.center.dy,
+          );
+          final gesture = await tester.startGesture(
+            origin,
+            kind: mobile ? PointerDeviceKind.touch : PointerDeviceKind.mouse,
+          );
+          if (hold) await tester.pump(const Duration(milliseconds: 600));
+          // Cross the middle after grabbing a side. Only the starting zone counts.
+          await gesture.moveBy(Offset(0, dy * .6));
+          await tester.pump();
+          await gesture.moveTo(
+            Offset(rect.right - rect.width * fraction, origin.dy + dy),
+          );
+          await tester.pump();
+          await gesture.up();
+          await settle(tester);
+        }
+
+        const delta = Duration(minutes: 30);
+        await drag(.25, halfHour, hold: mobile);
+        var block = repo.snapshot.blocks.single;
+        expect(
+          block.start,
+          mobile ? original.start : original.start.add(delta),
+        );
+        expect(block.end, original.end.add(delta));
+
+        await drag(.75, -halfHour, hold: mobile);
+        block = repo.snapshot.blocks.single;
+        expect(
+          block.start,
+          mobile ? original.start.subtract(delta) : original.start,
+        );
+        expect(block.end, mobile ? original.end.add(delta) : original.end);
+
+        await drag(.5, halfHour);
+        final moved = repo.snapshot.blocks.single;
+        expect(moved.start, block.start.add(delta));
+        expect(moved.end, block.end.add(delta));
+
+        if (mobile) {
+          // A selected event can also be resized without another long press.
+          await drag(.25, -halfHour);
+          expect(repo.snapshot.blocks.single.start, moved.start);
+          expect(repo.snapshot.blocks.single.end, moved.end.subtract(delta));
+          await drag(.75, halfHour);
+          expect(repo.snapshot.blocks.single.start, moved.start.add(delta));
+          expect(repo.snapshot.blocks.single.end, moved.end.subtract(delta));
+        }
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testInteraction(
       'short task buttons remain clickable during touch editing (mobile: $mobile)',
       (tester) async {
         final repo = await workspace(
@@ -106,20 +187,27 @@ void main() {
           },
         );
         final block = repo.snapshot.blocks.single;
-        final card = find.byKey(ValueKey('calendar-block-${block.id}'));
+        final timer = find.byKey(ValueKey('calendar-timer-${block.id}'));
         if (mobile) {
-          final hold = await tester.startGesture(
-            tester.getTopLeft(card) + const Offset(15, 11),
-          );
+          // A button in the right third is still a resize target on a hold.
+          final hold = await tester.startGesture(tester.getCenter(timer));
           await tester.pump(const Duration(milliseconds: 600));
-          await hold.up();
+          await hold.moveBy(const Offset(0, -36));
+          await tester.pump();
+          expect(
+            tester
+                .widget<Text>(find.byKey(const ValueKey('calendar-time-label')))
+                .data,
+            '11:30',
+          );
+          await hold.cancel();
           await settle(tester);
           expect(
             find.byKey(ValueKey('block-resize-end-${block.id}')),
             findsOneWidget,
           );
         }
-        await tester.tap(find.byKey(ValueKey('calendar-timer-${block.id}')));
+        await tester.tap(timer);
         await settle(tester);
         expect(repo.snapshot.sessions.where((s) => s.running), hasLength(1));
         await tester.tap(find.byKey(ValueKey('calendar-complete-${block.id}')));

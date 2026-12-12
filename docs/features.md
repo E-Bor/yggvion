@@ -16,7 +16,7 @@ Choose day, three-day, week or month views. Today and Planner remember their vie
 
 In Planner, select an unscheduled task and choose a time in the calendar. New events snap to the nearest quarter hour (00, 15, 30 or 45 minutes). A click uses the default duration from settings, initially 30 minutes. Drag to choose an interval with both endpoints snapped to quarter hours. On phones, hold until the haptic response and then drag; an ordinary swipe scrolls the calendar.
 
-Desktop events move with the pointer and resize from either edge. On phones, holding an event reveals its resize handles. Completion and timer buttons remain usable on short events. Trackpad scrolling does not create a new event or move an existing one.
+Desktop events move with the pointer and resize from either edge. On phones, hold and drag the left third of an event to adjust its end, the right third to adjust its start, or the middle third to move the entire event. While the handles are visible, drag any of these zones again without another hold. Completion and timer buttons remain usable on short events. Trackpad scrolling does not create a new event or move an existing one.
 
 While dragging or resizing:
 

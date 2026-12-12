@@ -7,7 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
+import 'package:intl/intl.dart' show DateFormat;
 import 'package:timezone/timezone.dart' as tz;
 import '../domain/models.dart';
 import '../domain/workday.dart';
@@ -2478,81 +2478,62 @@ class _CalendarBlockState extends ConsumerState<CalendarBlock> {
   Future<void> menu(Offset position) =>
       showCalendarBlockMenu(context, ref, widget.block, position);
 
-  Widget handle(
-    bool beginning,
-    Color color,
-    double height,
-    double controls,
-  ) => Positioned(
-    left: 0,
-    right: controls,
-    top: beginning ? 0 : null,
-    bottom: beginning ? null : 0,
-    height: math.min(mobile ? 20 : 9, height / 2),
-    child: MouseRegion(
-      cursor: SystemMouseCursors.resizeUpDown,
-      child: RawGestureDetector(
-        key: ValueKey(
-          'block-resize-${beginning ? 'start' : 'end'}-${widget.block.id}',
-        ),
-        behavior: HitTestBehavior.opaque,
-        gestures: {
-          PanGestureRecognizer:
-              GestureRecognizerFactoryWithHandlers<PanGestureRecognizer>(
-                () => PanGestureRecognizer(
-                  supportedDevices: const {
-                    PointerDeviceKind.mouse,
-                    PointerDeviceKind.touch,
-                    PointerDeviceKind.stylus,
-                  },
-                ),
-                (recognizer) => recognizer
-                  // Keep the previous vertical handle's touch threshold while also
-                  // following the pointer horizontally into a neighbouring day.
-                  ..gestureSettings = DeviceGestureSettings(
-                    touchSlop:
-                        (MediaQuery.gestureSettingsOf(context).touchSlop ??
-                            kTouchSlop) /
-                        2,
-                  )
-                  ..dragStartBehavior = DragStartBehavior.down
-                  ..onStart = (details) {
-                    if (mobile) HapticFeedback.selectionClick();
-                    beginDrag(
-                      beginning ? 'resize-start' : 'resize-end',
-                      beginning ? CalendarDragKind.start : CalendarDragKind.end,
-                      details.globalPosition,
-                    );
-                  }
-                  ..onUpdate = (details) {
-                    updateDrag(
-                      beginning ? 'resize-start' : 'resize-end',
-                      details.globalPosition,
-                    );
-                  }
-                  ..onEnd = (_) {
-                    endDrag(beginning ? 'resize-start' : 'resize-end');
-                  }
-                  ..onCancel = () {
-                    endDrag(
-                      beginning ? 'resize-start' : 'resize-end',
-                      cancel: true,
-                    );
-                  },
+  Widget dragZone(CalendarDragKind kind, Color color) {
+    final resize = kind != CalendarDragKind.move;
+    final beginning = kind == CalendarDragKind.start;
+    final owner = kind.name;
+    return RawGestureDetector(
+      key: resize
+          ? ValueKey('block-resize-${kind.name}-${widget.block.id}')
+          : null,
+      // Let taps through to the timer, completion and menu buttons underneath.
+      behavior: mobile ? HitTestBehavior.translucent : HitTestBehavior.opaque,
+      gestures: {
+        PanGestureRecognizer:
+            GestureRecognizerFactoryWithHandlers<PanGestureRecognizer>(
+              () => PanGestureRecognizer(
+                supportedDevices: const {
+                  PointerDeviceKind.mouse,
+                  PointerDeviceKind.touch,
+                  PointerDeviceKind.stylus,
+                },
               ),
-        },
-        child: !widget.planning && (!mobile || !editing)
+              (recognizer) => recognizer
+                // Match the scroll view's vertical threshold while allowing
+                // horizontal movement into a neighbouring day.
+                ..gestureSettings = DeviceGestureSettings(
+                  touchSlop:
+                      (MediaQuery.gestureSettingsOf(context).touchSlop ??
+                          kTouchSlop) /
+                      2,
+                )
+                ..dragStartBehavior = DragStartBehavior.down
+                ..onStart = (details) {
+                  if (mobile && resize) HapticFeedback.selectionClick();
+                  beginDrag(owner, kind, details.globalPosition);
+                }
+                ..onUpdate = (details) {
+                  updateDrag(owner, details.globalPosition);
+                }
+                ..onEnd = (_) {
+                  endDrag(owner);
+                }
+                ..onCancel = () => endDrag(owner, cancel: true),
+            ),
+      },
+      child: IgnorePointer(
+        child: !resize || (!mobile && !widget.planning)
             ? const SizedBox.expand()
             : Align(
                 alignment: beginning
-                    ? Alignment.topRight
-                    : Alignment.bottomLeft,
+                    ? (mobile ? Alignment.topCenter : Alignment.topRight)
+                    : (mobile ? Alignment.bottomCenter : Alignment.bottomLeft),
                 child: Container(
                   key: ValueKey(
-                    'block-handle-mark-${beginning ? 'start' : 'end'}-${widget.block.id}',
+                    'block-handle-mark-${kind.name}-${widget.block.id}',
                   ),
-                  margin: const EdgeInsets.symmetric(
-                    horizontal: 12,
+                  margin: EdgeInsets.symmetric(
+                    horizontal: mobile ? 0 : 12,
                     vertical: 2,
                   ),
                   width: mobile ? 26 : 20,
@@ -2564,8 +2545,24 @@ class _CalendarBlockState extends ConsumerState<CalendarBlock> {
                 ),
               ),
       ),
-    ),
-  );
+    );
+  }
+
+  Widget handle(bool beginning, Color color, double height, double controls) =>
+      Positioned(
+        left: 0,
+        right: controls,
+        top: beginning ? 0 : null,
+        bottom: beginning ? null : 0,
+        height: math.min(9, height / 2),
+        child: MouseRegion(
+          cursor: SystemMouseCursors.resizeUpDown,
+          child: dragZone(
+            beginning ? CalendarDragKind.start : CalendarDragKind.end,
+            color,
+          ),
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -2578,8 +2575,7 @@ class _CalendarBlockState extends ConsumerState<CalendarBlock> {
     final running = repo.snapshot.sessions.any(
       (s) => s.taskId == task.id && s.running,
     );
-    final canPan = !mobile || editing || widget.planning;
-    return Listener(
+    final card = Listener(
       onPointerCancel: (_) {
         if (gestureOwner != null) {
           gestureOwner = null;
@@ -2596,6 +2592,20 @@ class _CalendarBlockState extends ConsumerState<CalendarBlock> {
             widget.day.month,
             widget.day.day + 1,
           );
+          final hasStart = !widget.block.start.isBefore(widget.day);
+          final hasEnd = !widget.block.end.isAfter(dayEnd);
+          // A segment spanning midnight only exposes its visible endpoint.
+          final touchZones = [
+            hasEnd ? CalendarDragKind.end : CalendarDragKind.move,
+            CalendarDragKind.move,
+            hasStart ? CalendarDragKind.start : CalendarDragKind.move,
+          ];
+          CalendarDragKind kindAt(Offset position) {
+            if (!mobile) return CalendarDragKind.move;
+            final third = bounds.maxWidth / 3;
+            return touchZones[(position.dx / third).floor().clamp(0, 2)];
+          }
+
           return TapRegion(
             onTapOutside: (_) {
               if (editing && mounted) setState(() => editing = false);
@@ -2623,7 +2633,7 @@ class _CalendarBlockState extends ConsumerState<CalendarBlock> {
                 setState(() => editing = true);
                 beginDrag(
                   'hold',
-                  CalendarDragKind.move,
+                  kindAt(details.localPosition),
                   details.globalPosition,
                 );
               },
@@ -2631,18 +2641,18 @@ class _CalendarBlockState extends ConsumerState<CalendarBlock> {
                   updateDrag('hold', details.globalPosition),
               onLongPressEnd: (_) => endDrag('hold'),
               onLongPressCancel: () => endDrag('hold', cancel: true),
-              onPanStart: !canPan
+              onPanStart: mobile
                   ? null
                   : (details) => beginDrag(
                       'pan',
                       CalendarDragKind.move,
                       details.globalPosition,
                     ),
-              onPanUpdate: !canPan
+              onPanUpdate: mobile
                   ? null
                   : (details) => updateDrag('pan', details.globalPosition),
-              onPanEnd: !canPan ? null : (_) => endDrag('pan'),
-              onPanCancel: !canPan ? null : () => endDrag('pan', cancel: true),
+              onPanEnd: mobile ? null : (_) => endDrag('pan'),
+              onPanCancel: mobile ? null : () => endDrag('pan', cancel: true),
               child: Container(
                 height: height,
                 decoration: BoxDecoration(
@@ -2840,15 +2850,26 @@ class _CalendarBlockState extends ConsumerState<CalendarBlock> {
                             ],
                           ),
                         ),
-                        if (!mobile || editing || widget.planning) ...[
-                          if (!widget.block.start.isBefore(widget.day))
+                        if (mobile && (editing || widget.planning))
+                          Positioned.fill(
+                            child: Row(
+                              textDirection: TextDirection.ltr,
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                for (final kind in touchZones)
+                                  Expanded(child: dragZone(kind, color)),
+                              ],
+                            ),
+                          ),
+                        if (!mobile) ...[
+                          if (hasStart)
                             handle(
                               true,
                               color,
                               height,
                               math.min(c.maxWidth, controlsWidth),
                             ),
-                          if (!widget.block.end.isAfter(dayEnd))
+                          if (hasEnd)
                             handle(
                               false,
                               color,
@@ -2865,6 +2886,14 @@ class _CalendarBlockState extends ConsumerState<CalendarBlock> {
           );
         },
       ),
+    );
+    if (!mobile) return card;
+    // Buttons keep their tap actions and labels, but the card owns long presses.
+    return TooltipTheme(
+      data: TooltipTheme.of(
+        context,
+      ).copyWith(triggerMode: TooltipTriggerMode.manual),
+      child: card,
     );
   }
 }
