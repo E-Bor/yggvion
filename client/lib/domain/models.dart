@@ -596,9 +596,41 @@ class Snapshot {
       (_blocksByTask[taskId] ?? const <TimeBlock>[])
           .where((b) => !b.historical)
           .fold(Duration.zero, (s, b) => s + b.duration);
-  Duration spent(String taskId, DateTime now) => unionRanges(
+  List<TimeRange> _trackedRanges(String taskId, DateTime now) => unionRanges(
     (_sessionsByTask[taskId] ?? const <WorkSession>[])
-        .where((s) => !s.discarded)
-        .map((s) => TimeRange(s.start, s.end ?? now)),
-  ).fold(Duration.zero, (d, r) => d + r.duration);
+        .where((session) => !session.discarded)
+        .map((session) => TimeRange(session.start, session.end ?? now)),
+  );
+
+  Iterable<TimeRange> untrackedPlannedTime(String taskId, DateTime now) sync* {
+    final recorded = _trackedRanges(taskId, now);
+    var sessionIndex = 0;
+    DateTime? previousPlanEnd;
+    // Both lists are sorted. Keep separate planned blocks, skipping their overlap.
+    for (final plan in availablePlannedTime(taskBlocks(taskId), now)) {
+      var cursor =
+          previousPlanEnd != null && previousPlanEnd.isAfter(plan.start)
+          ? previousPlanEnd
+          : plan.start;
+      if (!cursor.isBefore(plan.end)) continue;
+      previousPlanEnd = plan.end;
+      while (sessionIndex < recorded.length) {
+        final session = recorded[sessionIndex];
+        if (!session.start.isBefore(plan.end)) break;
+        if (session.start.isAfter(cursor)) {
+          yield TimeRange(cursor, session.start);
+        }
+        if (session.end.isAfter(cursor)) cursor = session.end;
+        // A session can also cover the beginning of the next planned block.
+        if (!cursor.isBefore(plan.end)) break;
+        sessionIndex++;
+      }
+      if (cursor.isBefore(plan.end)) yield TimeRange(cursor, plan.end);
+    }
+  }
+
+  Duration spent(String taskId, DateTime now) => _trackedRanges(
+    taskId,
+    now,
+  ).fold(Duration.zero, (duration, range) => duration + range.duration);
 }

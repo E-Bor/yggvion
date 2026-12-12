@@ -254,8 +254,10 @@ class _NotePanelState extends ConsumerState<NotePanel> {
     }
     final mobile = usesMobileLayout(context);
     final readOnly = !mobile && note.pinned == 'reference' && !editing;
+    final dashboardScratchpad = widget.fill && note.pinned == 'scratchpad';
     final editor = LiveMarkdownEditor(
       key: editorKey,
+      tapRegionGroupId: dashboardScratchpad ? editorKey : null,
       value: note.content,
       noteId: note.id,
       readOnly: readOnly,
@@ -299,7 +301,7 @@ class _NotePanelState extends ConsumerState<NotePanel> {
           : tr("Идеи, ссылки и всё, что важно сохранить…"),
       onChanged: (v) => save(note, v),
     );
-    return Card(
+    final card = Card(
       child: Padding(
         padding: EdgeInsets.all(
           widget.fill
@@ -358,6 +360,18 @@ class _NotePanelState extends ConsumerState<NotePanel> {
                 style: TextStyle(color: Theme.of(context).colorScheme.error),
               ),
           ],
+        ),
+      ),
+    );
+    if (!dashboardScratchpad) return card;
+    return TextFieldTapRegion(
+      groupId: editorKey,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.text,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => editorKey.currentState?.focusAtEnd(),
+          child: card,
         ),
       ),
     );

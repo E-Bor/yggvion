@@ -136,6 +136,70 @@ void main() {
       expect(repo.snapshot.spent(a.id, now), const Duration(minutes: 5));
     },
   );
+  test(
+    'tracking the available plan fills only missing elapsed intervals, even on retry',
+    () async {
+      DateTime at(int hour, [int minute = 0]) =>
+          DateTime.utc(2026, 10, 19, hour, minute);
+      final task = await repo.createTask('План', start: at(9), end: at(10));
+      await repo.schedule(task, at(9, 45), at(10, 30));
+      await repo.schedule(task, at(11), at(13));
+      await repo.schedule(task, at(14), at(15));
+      final other = await repo.createTask('Другая задача');
+      await repo.commit([
+        WorkSession.create('before', task.id, 'local', at(8, 55), at(9, 10)),
+        WorkSession.create('middle', task.id, 'local', at(9, 25), at(9, 35)),
+        WorkSession.create(
+          'across',
+          task.id,
+          'other-device',
+          at(10, 20),
+          at(11, 10),
+        ),
+        WorkSession.create('running', task.id, 'local', at(11, 40), null),
+        WorkSession.create(
+          'discarded',
+          task.id,
+          'local',
+          at(9, 10),
+          at(9, 25),
+        ).change({'discarded': true}),
+        WorkSession.create(
+          'other-task',
+          other.id,
+          'local',
+          at(9, 10),
+          at(9, 25),
+        ),
+      ]);
+      final existing = {
+        for (final s in repo.snapshot.sessions) s.id: s.entity.encoded,
+      };
+      await Future.wait([
+        repo.trackAvailableTime(task.id),
+        repo.trackAvailableTime(task.id),
+      ]);
+      expect(
+        repo.snapshot.sessions
+            .where((s) => !existing.containsKey(s.id))
+            .map((s) => (s.start, s.end)),
+        unorderedEquals([
+          (at(9, 10), at(9, 25)),
+          (at(9, 35), at(10)),
+          (at(10), at(10, 20)),
+          (at(11, 10), at(11, 40)),
+        ]),
+      );
+      for (final s in repo.snapshot.sessions.where(
+        (s) => existing.containsKey(s.id),
+      )) {
+        expect(s.entity.encoded, existing[s.id]);
+      }
+      expect(repo.snapshot.untrackedPlannedTime(task.id, now), isEmpty);
+      await expectLater(repo.trackAvailableTime('missing'), throwsStateError);
+    },
+  );
+
   test('manual time rejects invalid and future intervals', () async {
     final t = await repo.createTask('A');
     await expectLater(repo.saveSession(t.id, now, now), throwsArgumentError);

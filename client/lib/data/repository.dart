@@ -667,6 +667,26 @@ class Repository extends ChangeNotifier {
     ]);
   }
 
+  Future<void> trackAvailableTime(String taskId) {
+    final until = now();
+    return commitComputed(() async {
+      if (snapshot.task(taskId) == null) {
+        throw StateError(tr("Задача уже удалена"));
+      }
+      final missing = snapshot.untrackedPlannedTime(taskId, until);
+      return missing.map((range) {
+        validateInterval(range.start, range.end);
+        return WorkSession.create(
+          newId(),
+          taskId,
+          deviceId,
+          range.start,
+          range.end,
+        );
+      }).toList();
+    });
+  }
+
   /// Persist a calendar selection atomically; cancellation never writes drafts.
   Future<void> saveSessionRanges(
     String taskId,

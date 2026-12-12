@@ -281,6 +281,7 @@ class LiveMarkdownEditor extends ConsumerStatefulWidget {
     this.toolbar = true,
     this.toolbarLabel = 'Markdown',
     this.continuousInput = false,
+    this.tapRegionGroupId,
     this.onEditingChanged,
     this.toolbarLeading,
     this.toolbarTrailing,
@@ -289,6 +290,7 @@ class LiveMarkdownEditor extends ConsumerStatefulWidget {
   final String value, placeholder, toolbarLabel;
   final ValueChanged<String> onChanged;
   final bool readOnly, toolbar, continuousInput;
+  final Object? tapRegionGroupId;
   final ValueChanged<bool>? onEditingChanged;
   final Widget? toolbarLeading, toolbarTrailing;
   final String? noteId;
@@ -519,7 +521,8 @@ class LiveMarkdownEditorState extends ConsumerState<LiveMarkdownEditor>
     if (!wasEditing) widget.onEditingChanged?.call(true);
   }
 
-  void _editEnd() {
+  void focusAtEnd() {
+    if (widget.readOnly || _pasting) return;
     // Clicking the empty area only moves the caret; it must not insert text.
     if (!_isEditing) _edit(_blocks.length - 1);
     _controller.selection = TextSelection.collapsed(offset: _last.length);
@@ -639,7 +642,7 @@ class LiveMarkdownEditorState extends ConsumerState<LiveMarkdownEditor>
 
   Widget _contextMenu(BuildContext context, EditableTextState state) =>
       TextFieldTapRegion(
-        groupId: _focus,
+        groupId: widget.tapRegionGroupId ?? _focus,
         child: AdaptiveTextSelectionToolbar.buttonItems(
           anchors: state.contextMenuAnchors,
           buttonItems: [
@@ -706,7 +709,7 @@ class LiveMarkdownEditorState extends ConsumerState<LiveMarkdownEditor>
           ),
       },
       child: TextFieldTapRegion(
-        groupId: _focus,
+        groupId: widget.tapRegionGroupId ?? _focus,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
@@ -769,7 +772,7 @@ class LiveMarkdownEditorState extends ConsumerState<LiveMarkdownEditor>
                       key: _inputKey,
                       controller: _controller,
                       focusNode: _focus,
-                      groupId: _focus,
+                      groupId: widget.tapRegionGroupId ?? _focus,
                       onTapOutside: widget.continuousInput
                           ? (_) => finishEditing()
                           : null,
@@ -831,7 +834,7 @@ class LiveMarkdownEditorState extends ConsumerState<LiveMarkdownEditor>
             if (!widget.readOnly)
               GestureDetector(
                 behavior: HitTestBehavior.opaque,
-                onTap: _editEnd,
+                onTap: focusAtEnd,
                 child: const SizedBox(height: 40),
               ),
           ],

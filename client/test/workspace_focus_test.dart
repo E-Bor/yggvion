@@ -74,6 +74,69 @@ void main() {
     },
   );
 
+  testInteraction(
+    'Today scratchpad accepts clicks in the empty body and padding',
+    (tester) async {
+      const source = 'Первая строка\n\nПоследняя строка';
+      final repo = await workspace(
+        tester,
+        prepare: (repo) => repo.saveNoteContent('scratchpad', source),
+      );
+      final scratchpad = find.byWidgetPredicate(
+        (w) => w is NotePanel && w.noteId == 'scratchpad',
+      );
+      final reference = find.byWidgetPredicate(
+        (w) => w is NotePanel && w.noteId == 'reference',
+      );
+      final field = find.descendant(
+        of: scratchpad,
+        matching: find.byType(TextField),
+      );
+      final rect = tester.getRect(scratchpad);
+      await tester.tapAt(
+        Offset(rect.center.dx, rect.bottom - 26),
+        kind: PointerDeviceKind.mouse,
+      );
+      await settle(tester);
+      final input = tester.widget<TextField>(field);
+      expect(input.focusNode!.hasFocus, isTrue);
+      expect(
+        input.controller!.selection,
+        TextSelection.collapsed(offset: source.length),
+      );
+      expect(repo.snapshot.note('scratchpad')!.content, source);
+
+      input.controller!.selection = const TextSelection.collapsed(offset: 0);
+      await tester.tapAt(
+        Offset(rect.left + 8, rect.center.dy),
+        kind: PointerDeviceKind.mouse,
+      );
+      await settle(tester);
+      expect(input.focusNode!.hasFocus, isTrue);
+      expect(input.controller!.selection.baseOffset, source.length);
+      await tester.enterText(field, '$source!');
+      await settle(tester);
+      expect(repo.snapshot.note('scratchpad')!.content, '$source!');
+
+      await tester.tapAt(
+        tester.getRect(reference).bottomCenter - const Offset(0, 26),
+        kind: PointerDeviceKind.mouse,
+      );
+      await settle(tester);
+      expect(field, findsNothing);
+      expect(
+        find.descendant(of: reference, matching: find.byType(TextField)),
+        findsNothing,
+      );
+      await tester.tap(find.text('Первая строка', findRichText: true));
+      await settle(tester);
+      expect(
+        tester.widget<TextField>(field).controller!.selection.baseOffset,
+        'Первая строка'.length,
+      );
+    },
+  );
+
   for (final selectAll in [false, true]) {
     testInteraction(
       'desktop shortcuts survive clicking outside a note (select all: $selectAll)',

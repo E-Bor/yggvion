@@ -15,6 +15,7 @@ import 'package:yggvion/domain/models.dart';
 import 'package:yggvion/ui/app.dart';
 import 'package:yggvion/ui/providers.dart';
 import 'package:yggvion/ui/notes.dart';
+import 'interaction_test.dart' show precacheTimeEntryIcon;
 
 void main() {
   setUpAll(() async {
@@ -126,15 +127,13 @@ void main() {
         await tester.runAsync(() => repo.setView(CalendarView.day));
         await tester.pumpAndSettle();
       }
+      if (size.width < 600) await precacheTimeEntryIcon(tester);
       await tester.tap(find.text('Спланировать неделю').first);
       await tester.pumpAndSettle();
       await expectLater(
         find.byType(YggvionApp),
         matchesGoldenFile('goldens/task_editor_${size.width.toInt()}.png'),
       );
-      await tester.ensureVisible(find.byKey(const ValueKey('task-sessions')));
-      await tester.tap(find.text('Потраченное время'));
-      await tester.pumpAndSettle();
       await tester.ensureVisible(
         find.byKey(const ValueKey('add-work-session')),
       );

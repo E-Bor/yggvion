@@ -513,6 +513,7 @@ class _TaskEditorState extends ConsumerState<TaskEditor> {
   DateTime? start, end;
   TimeBlock? originalBlock;
   bool allDay = false, saving = false;
+  bool recordingPlan = false;
   List<int> reminders = [];
 
   @override
@@ -691,7 +692,7 @@ class _TaskEditorState extends ConsumerState<TaskEditor> {
 
   Widget disclosure(
     String key,
-    String label,
+    Widget title,
     IconData icon,
     List<Widget> children, {
     bool expanded = false,
@@ -705,7 +706,7 @@ class _TaskEditorState extends ConsumerState<TaskEditor> {
     shape: const Border(),
     collapsedShape: const Border(),
     leading: Icon(icon, size: 20, color: context.palette.muted),
-    title: Text(label, style: const TextStyle(fontSize: 13)),
+    title: title,
     subtitle: subtitle == null
         ? null
         : Text(
@@ -714,6 +715,105 @@ class _TaskEditorState extends ConsumerState<TaskEditor> {
           ),
     children: children,
   );
+
+  Future<void> recordPlan(Repository repo, String taskId) async {
+    if (recordingPlan) return;
+    setState(() => recordingPlan = true);
+    await guard(context, () => repo.trackAvailableTime(taskId));
+    if (mounted) setState(() => recordingPlan = false);
+  }
+
+  Widget sessionHeader(Repository repo, Task task) {
+    final now = repo.now();
+    final total = formatDuration(repo.snapshot.spent(task.id, now));
+    final canRecord =
+        !saving &&
+        !recordingPlan &&
+        repo.snapshot.untrackedPlannedTime(task.id, now).isNotEmpty;
+    final heading = tr("Потраченное время");
+    final manual = tr("Добавить время вручную");
+    void addManually() => editSession(context, task);
+    return LayoutBuilder(
+      builder: (context, bounds) {
+        final titleStyle = DefaultTextStyle.of(
+          context,
+        ).style.copyWith(fontSize: 13);
+        final buttonStyle = Theme.of(context).textTheme.labelLarge!;
+        const padding = EdgeInsets.symmetric(horizontal: 8);
+        const gap = 4.0;
+        double textWidth(String label, TextStyle style) =>
+            TextPainter.computeWidth(
+              text: TextSpan(text: label, style: style),
+              textDirection: Directionality.of(context),
+              textScaler: MediaQuery.textScalerOf(context),
+            ).ceilToDouble();
+        final spaceForManual =
+            bounds.maxWidth -
+            textWidth(heading, titleStyle) -
+            gap -
+            kMinInteractiveDimension;
+        final showLabel =
+            textWidth(manual, buttonStyle) + padding.horizontal <=
+            spaceForManual;
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
+          children: [
+            Expanded(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(heading, style: titleStyle),
+                  Text(
+                    total,
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: context.palette.muted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: gap),
+            if (showLabel)
+              TextButton(
+                key: const ValueKey('add-work-session'),
+                style: TextButton.styleFrom(
+                  padding: padding,
+                  textStyle: buttonStyle,
+                ),
+                onPressed: saving ? null : addManually,
+                child: Text(manual, maxLines: 1),
+              )
+            else
+              IconButton(
+                key: const ValueKey('add-work-session'),
+                tooltip: manual,
+                onPressed: saving ? null : addManually,
+                icon: Image.asset(
+                  'assets/fluent-emoji/writing-hand.png',
+                  width: 22,
+                  height: 22,
+                  excludeFromSemantics: true,
+                ),
+              ),
+            SizedBox.square(
+              dimension: kMinInteractiveDimension,
+              child: IconButton(
+                key: const ValueKey('track-available-time'),
+                tooltip: tr("Затрекать всё доступное время"),
+                color: context.accentColor,
+                disabledColor: Theme.of(context).disabledColor,
+                onPressed: canRecord ? () => recordPlan(repo, task.id) : null,
+                icon: const Icon(Icons.done_all_rounded, size: 20),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
 
   String dateLabel(DateTime value) => DateFormat(
     'd MMM, HH:mm',
@@ -917,7 +1017,10 @@ class _TaskEditorState extends ConsumerState<TaskEditor> {
                       if (task != null) ...[
                         disclosure(
                           'task-blocks',
-                          tr("Блоки в календаре"),
+                          Text(
+                            tr("Блоки в календаре"),
+                            style: const TextStyle(fontSize: 13),
+                          ),
                           Icons.view_agenda_outlined,
                           [
                             for (final b in blocks)
@@ -1036,50 +1139,41 @@ class _TaskEditorState extends ConsumerState<TaskEditor> {
                           subtitle:
                               '${blocks.length} · ${formatDuration(repo.snapshot.estimate(task.id))}',
                         ),
-                        disclosure(
-                          'task-sessions',
-                          tr("Потраченное время"),
-                          Icons.timelapse_rounded,
-                          [
-                            Align(
-                              alignment: Alignment.centerLeft,
-                              child: TextButton.icon(
-                                key: const ValueKey('add-work-session'),
-                                onPressed: () => editSession(context, task),
-                                icon: const Icon(Icons.add_rounded, size: 18),
-                                label: Text(tr("Добавить время вручную")),
-                              ),
-                            ),
-                            for (final s in sessions)
-                              ListTile(
-                                contentPadding: EdgeInsets.zero,
-                                dense: true,
-                                title: Text(
-                                  '${dateLabel(s.start)} — ${s.end == null ? tr("сейчас") : dateLabel(s.end!)}',
-                                  style: const TextStyle(fontSize: 12),
-                                ),
-                                subtitle: Text(
-                                  formatDuration(
-                                    (s.end ?? repo.now()).difference(s.start),
+                        ListTileTheme.merge(
+                          minVerticalPadding: 0,
+                          child: disclosure(
+                            'task-sessions',
+                            sessionHeader(repo, task),
+                            Icons.timelapse_rounded,
+                            [
+                              for (final s in sessions)
+                                ListTile(
+                                  contentPadding: EdgeInsets.zero,
+                                  dense: true,
+                                  title: Text(
+                                    '${dateLabel(s.start)} — ${s.end == null ? tr("сейчас") : dateLabel(s.end!)}',
+                                    style: const TextStyle(fontSize: 12),
+                                  ),
+                                  subtitle: Text(
+                                    formatDuration(
+                                      (s.end ?? repo.now()).difference(s.start),
+                                    ),
+                                  ),
+                                  onTap: () =>
+                                      editSession(context, task, session: s),
+                                  trailing: IconButton(
+                                    tooltip: tr("Удалить запись времени"),
+                                    icon: const Icon(
+                                      Icons.delete_outline_rounded,
+                                      size: 18,
+                                    ),
+                                    onPressed: () => guard(
+                                      context,
+                                      () => repo.discardSession(s),
+                                    ),
                                   ),
                                 ),
-                                onTap: () =>
-                                    editSession(context, task, session: s),
-                                trailing: IconButton(
-                                  tooltip: tr("Удалить запись времени"),
-                                  icon: const Icon(
-                                    Icons.delete_outline_rounded,
-                                    size: 18,
-                                  ),
-                                  onPressed: () => guard(
-                                    context,
-                                    () => repo.discardSession(s),
-                                  ),
-                                ),
-                              ),
-                          ],
-                          subtitle: formatDuration(
-                            repo.snapshot.spent(task.id, repo.now()),
+                            ],
                           ),
                         ),
                       ],

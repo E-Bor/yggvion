@@ -66,6 +66,7 @@ flutter:
   assets:
     - assets/branding/logo-mask.png
     - assets/branding/logo-mask-small.png
+    - assets/fluent-emoji/
     - assets/server/
   fonts:
     - family: Inter

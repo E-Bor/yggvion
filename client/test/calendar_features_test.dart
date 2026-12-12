@@ -134,6 +134,134 @@ void main() {
     );
 
     testInteraction(
+      'event header adds manual time or records the elapsed plan without expanding (mobile: $mobile)',
+      (tester) async {
+        final repo = await workspace(
+          tester,
+          mobile: mobile,
+          prepare: (repo) async {
+            await repo.createTask(
+              'Проверка учёта',
+              start: repo.now().subtract(const Duration(minutes: 45)),
+              end: repo.now().add(const Duration(minutes: 15)),
+            );
+          },
+        );
+        final task = repo.snapshot.tasks.single;
+        openTask(tester.element(find.byType(CalendarPane)), task: task);
+        await settle(tester);
+        final manual = find.byKey(const ValueKey('add-work-session'));
+        final all = find.byKey(const ValueKey('track-available-time'));
+        await tester.ensureVisible(manual);
+        final section = find.byKey(const ValueKey('task-sessions'));
+        final heading = find.descendant(
+          of: section,
+          matching: find.text('Потраченное время'),
+        );
+        final duration = find.descendant(
+          of: section,
+          matching: find.text('0 мин'),
+        );
+        expect(
+          tester.getSize(section).height,
+          inInclusiveRange(kMinInteractiveDimension, 58),
+        );
+        final textGap =
+            tester.getTopLeft(duration).dy - tester.getBottomLeft(heading).dy;
+        expect(textGap, inInclusiveRange(0, 3));
+        expect(manual.hitTestable(), findsOneWidget);
+        expect(all.hitTestable(), findsOneWidget);
+        expect(
+          find.text('Добавить время вручную'),
+          mobile ? findsNothing : findsOneWidget,
+        );
+        if (mobile) {
+          expect(
+            find.descendant(
+              of: manual,
+              matching: find.image(
+                const AssetImage('assets/fluent-emoji/writing-hand.png'),
+              ),
+            ),
+            findsOneWidget,
+          );
+          expect(find.byTooltip('Добавить время вручную'), findsOneWidget);
+          expect(
+            tester.getSize(manual).height,
+            greaterThanOrEqualTo(kMinInteractiveDimension),
+          );
+          expect(
+            tester.getSize(all).height,
+            greaterThanOrEqualTo(kMinInteractiveDimension),
+          );
+        } else {
+          final label = find.text('Добавить время вручную');
+          expect(
+            (tester.getCenter(label).dy - tester.getCenter(heading).dy).abs(),
+            lessThan(3),
+          );
+        }
+        await tester.tap(manual);
+        await settle(tester);
+        expect(
+          tester.widget<SessionEditor>(find.byType(SessionEditor)).session,
+          isNull,
+        );
+        await tester.tap(find.text('Отмена').last);
+        await settle(tester);
+        expect(repo.snapshot.sessions, isEmpty);
+
+        await tester.tap(all);
+        await settle(tester);
+        expect(find.byType(SessionEditor), findsNothing);
+        expect(
+          repo.snapshot.spent(task.id, repo.now()),
+          const Duration(minutes: 45),
+        );
+        expect(repo.snapshot.sessions.single.end, repo.now());
+        expect(tester.widget<IconButton>(all).onPressed, isNull);
+        final remove = find.byTooltip('Удалить запись времени');
+        expect(remove.hitTestable(), findsNothing);
+        await tester.tap(find.text('Потраченное время'));
+        await settle(tester);
+        await tester.ensureVisible(remove);
+        final row = find.ancestor(of: remove, matching: find.byType(ListTile));
+        await tester.tap(row);
+        await settle(tester);
+        expect(
+          tester.widget<SessionEditor>(find.byType(SessionEditor)).session?.id,
+          repo.snapshot.sessions.single.id,
+        );
+
+        final calendar = find.byKey(const ValueKey('time-entry-calendar'));
+        final original = tester.widget<CalendarPane>(calendar).entries.single;
+        if (mobile) {
+          final card = find.byKey(ValueKey('calendar-block-${original.id}'));
+          final hold = await tester.startGesture(tester.getCenter(card));
+          await tester.pump(const Duration(milliseconds: 600));
+          await hold.up();
+          await settle(tester);
+        }
+        final handle = find.byKey(ValueKey('block-resize-end-${original.id}'));
+        final drag = await tester.startGesture(
+          tester.getCenter(handle),
+          kind: mobile ? PointerDeviceKind.touch : PointerDeviceKind.mouse,
+        );
+        await drag.moveBy(const Offset(0, -24));
+        await tester.pump();
+        await drag.up();
+        await settle(tester);
+        final shortened = tester.widget<CalendarPane>(calendar).entries.single;
+        expect(shortened.start, original.start);
+        expect(shortened.end.isBefore(original.end), isTrue);
+        await tester.tap(find.byKey(const ValueKey('save-time-entries')));
+        await settle(tester);
+        expect(repo.snapshot.spent(task.id, repo.now()), shortened.duration);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testInteraction(
       'time calendar previews plans, keeps multiple ranges and commits only on OK (mobile: $mobile)',
       (tester) async {
         final repo = await workspace(

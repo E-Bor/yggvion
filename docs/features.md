@@ -4,7 +4,7 @@
 
 ## Your workspace
 
-On desktop, Today combines a calendar with two pinned notes underneath. Drag the horizontal divider to resize the calendar and the vertical divider to change the notes' proportions. Double-click a divider to restore its default position. Sizes are saved on the current device.
+On desktop, Today combines a calendar with two pinned notes underneath. Click anywhere in the quick note to edit it. Clicking empty space places the caret at the end of the note. Drag the horizontal divider to resize the calendar and the vertical divider to change the notes' proportions. Double-click a divider to restore its default position. Sizes are saved on the current device.
 
 The sidebar resizes from its right edge. Release it below half its original width to collapse it into a rail of icons; drag outward to expand it. Project colors remain clickable filters in the collapsed rail. **No project**, shown in the app's accent color, filters Today, Planner and Kanban to tasks without a project. Selecting a project replaces the current filter; clicking the selected filter again shows all projects and clears Planner search. The phone's project menu also includes **No project**. Narrow desktop layouts turn header actions into icons.
 
@@ -57,7 +57,9 @@ Start or stop tracking from a calendar card. The header control follows the acti
 
 A synchronized timer can be stopped from another connected device. If its start has already synchronized, an offline stop records the actual button-press time and uploads it later. Independently started offline intervals can conflict; keep one version or merge them. Merging preserves breaks and counts overlapping time once within a task. Original intervals remain marked as excluded rather than being silently discarded.
 
-Manual time entry opens the selected task's calendar: the plan is an outline, and tracked intervals use the overrun color. Draw several intervals, move or resize them, then confirm them together. Cancelling leaves the previous entries unchanged. **Track all available time** fills completed blocks and the elapsed portion of a currently running block. Future time cannot be tracked, and the action is unavailable when nothing has elapsed. Actual time can exceed the plan.
+In an event's **Time spent** row, **Track all elapsed time** (double check mark) immediately records the elapsed parts of its planned blocks that are missing from the time log. Expand the row and select a recorded interval to adjust its start or end.
+
+**Add time manually** (✍️ on narrow screens) opens the task's calendar. The plan appears as an outline, and tracked intervals use the overrun color. Draw, move or resize intervals and confirm them together with **OK**. **Track all elapsed time** inside this calendar fills the draft for review. Actual time can exceed the plan.
 
 Tracked intervals appear alongside the calendar. Completing an ordinary task strikes it through; completing a birthday hides that year's instance. The completion action can also create a follow-up check task with the original description and project.
 
