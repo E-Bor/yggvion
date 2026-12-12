@@ -33,15 +33,6 @@ Future<void> settle(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
-Future<void> precacheTimeEntryIcon(WidgetTester tester) async {
-  await tester.runAsync(
-    () => precacheImage(
-      const AssetImage('assets/fluent-emoji/writing-hand.png'),
-      tester.element(find.byType(Scaffold).first),
-    ),
-  );
-}
-
 /// Widget tests use a simulated clock, while the persistent search isolate uses
 /// real message delivery. Pumping only frames cannot finish its round trips.
 Future<void> settleSearch(WidgetTester tester) async {

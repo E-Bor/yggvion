@@ -15,7 +15,6 @@ import 'package:yggvion/domain/models.dart';
 import 'package:yggvion/ui/app.dart';
 import 'package:yggvion/ui/providers.dart';
 import 'package:yggvion/ui/notes.dart';
-import 'interaction_test.dart' show precacheTimeEntryIcon;
 
 void main() {
   setUpAll(() async {
@@ -127,7 +126,6 @@ void main() {
         await tester.runAsync(() => repo.setView(CalendarView.day));
         await tester.pumpAndSettle();
       }
-      if (size.width < 600) await precacheTimeEntryIcon(tester);
       await tester.tap(find.text('Спланировать неделю').first);
       await tester.pumpAndSettle();
       await expectLater(

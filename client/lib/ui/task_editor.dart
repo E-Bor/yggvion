@@ -790,13 +790,10 @@ class _TaskEditorState extends ConsumerState<TaskEditor> {
               IconButton(
                 key: const ValueKey('add-work-session'),
                 tooltip: manual,
+                color: context.accentColor,
+                disabledColor: Theme.of(context).disabledColor,
                 onPressed: saving ? null : addManually,
-                icon: Image.asset(
-                  'assets/fluent-emoji/writing-hand.png',
-                  width: 22,
-                  height: 22,
-                  excludeFromSemantics: true,
-                ),
+                icon: const Icon(Icons.more_time_rounded, size: 20),
               ),
             SizedBox.square(
               dimension: kMinInteractiveDimension,

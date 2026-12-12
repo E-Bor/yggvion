@@ -228,6 +228,12 @@ void main() {
           tester,
           mobile: mobile,
           prepare: (repo) async {
+            await repo.updateSettings(
+              30,
+              [15, 0],
+              'UTC',
+              accentColor: 0xff8ac9b4,
+            );
             await repo.createTask(
               'Проверка учёта',
               start: repo.now().subtract(const Duration(minutes: 45)),
@@ -264,14 +270,14 @@ void main() {
           mobile ? findsNothing : findsOneWidget,
         );
         if (mobile) {
+          final clock = find.descendant(
+            of: manual,
+            matching: find.byIcon(Icons.more_time_rounded),
+          );
+          expect(clock, findsOneWidget);
           expect(
-            find.descendant(
-              of: manual,
-              matching: find.image(
-                const AssetImage('assets/fluent-emoji/writing-hand.png'),
-              ),
-            ),
-            findsOneWidget,
+            IconTheme.of(tester.element(clock)).color,
+            Theme.of(tester.element(manual)).colorScheme.primary,
           );
           expect(find.byTooltip('Добавить время вручную'), findsOneWidget);
           expect(

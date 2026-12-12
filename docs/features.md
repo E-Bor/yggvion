@@ -59,7 +59,7 @@ A synchronized timer can be stopped from another connected device. If its start 
 
 In an event's **Time spent** row, **Track all elapsed time** (double check mark) immediately records the elapsed parts of its planned blocks that are missing from the time log. Expand the row and select a recorded interval to adjust its start or end.
 
-**Add time manually** (✍️ on narrow screens) opens the task's calendar. The plan appears as an outline, and tracked intervals use the overrun color. Draw, move or resize intervals and confirm them together with **OK**. **Track all elapsed time** inside this calendar fills the draft for review. Actual time can exceed the plan.
+**Add time manually** opens the task's calendar. On narrow screens, tap the clock with a plus sign. The plan appears as an outline, and tracked intervals use the overrun color. Draw, move or resize intervals and confirm them together with **OK**. **Track all elapsed time** inside this calendar fills the draft for review. Actual time can exceed the plan.
 
 Tracked intervals appear alongside the calendar. Completing an ordinary task strikes it through; completing a birthday hides that year's instance. The completion action can also create a follow-up check task with the original description and project.
 

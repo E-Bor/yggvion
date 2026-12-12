@@ -10,8 +10,7 @@ import 'package:yggvion/ui/app.dart';
 import 'package:yggvion/ui/calendar.dart';
 import 'package:yggvion/ui/task_editor.dart';
 import 'package:yggvion/ui/theme.dart';
-import 'interaction_test.dart'
-    show workspace, settle, command, testInteraction, precacheTimeEntryIcon;
+import 'interaction_test.dart' show workspace, settle, command, testInteraction;
 
 double contrast(Color foreground, Color background) {
   final a = foreground.computeLuminance(), b = background.computeLuminance();
@@ -186,7 +185,6 @@ void main() {
           ),
         );
 
-        if (mobile) await precacheTimeEntryIcon(tester);
         await tester.tap(find.text('Глубокая работа'));
         await settle(tester);
         final title = find.byKey(const ValueKey('task-title'));
